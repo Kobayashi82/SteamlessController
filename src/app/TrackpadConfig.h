@@ -3,6 +3,7 @@
 #include <string>
 #include "BackButtonConfig.h"
 #include "ControllerPlatform.h"
+#include "GyroConfig.h"
 #include "StickConfig.h"
 #include "TriggerConfig.h"
 
@@ -395,6 +396,11 @@ struct ControllerProfile {
     StickSettings leftStick;
     StickSettings rightStick;
 
+    // How the gyroscope reaches the virtual DualShock 4: sensitivity, deadzone
+    // and smoothing. Untouched passthrough is what every profile written before
+    // this existed gets.
+    GyroSettings gyro;
+
     bool operator==(const ControllerProfile& o) const {
         return useDefaultMappings == o.useDefaultMappings
             && platform == o.platform
@@ -404,7 +410,8 @@ struct ControllerProfile {
             && leftPad == o.leftPad && rightPad == o.rightPad
             && leftTrigger == o.leftTrigger && rightTrigger == o.rightTrigger
             && rumble == o.rumble
-            && leftStick == o.leftStick && rightStick == o.rightStick;
+            && leftStick == o.leftStick && rightStick == o.rightStick
+            && gyro == o.gyro;
     }
     bool operator!=(const ControllerProfile& o) const { return !(*this == o); }
 };

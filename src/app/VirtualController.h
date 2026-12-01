@@ -73,6 +73,12 @@ private:
     uint32_t m_lastImuTimestamp    = 0;
     bool     m_hasLastImuTimestamp = false;
 
+    // Gyro smoothing state, and the last sample it produced. A report that
+    // carries no new IMU sample repeats that output rather than feeding the
+    // filter the same reading twice, which would skew its timing.
+    GyroFilter m_gyroFilter;
+    int16_t    m_gyroOut[3] = { 0, 0, 0 };
+
     // DS4 battery
     uint8_t m_ds4BatteryLevel   = 0x0B;  // full / unknown
     uint8_t m_ds4BatterySpecial = 0x1B;

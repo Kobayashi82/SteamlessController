@@ -521,15 +521,26 @@ void VirtualController::Update(const uint8_t* buf, size_t n,
                         m_ds4Timestamp + static_cast<uint16_t>(std::max<uint32_t>(1, delta / 16)));
                     m_lastImuTimestamp    = imuTs;
                     m_hasLastImuTimestamp = true;
+
+                    // A new sample: through the gyro settings. The timestamp
+                    // counts in about 16 us; the first sample, and any gap a
+                    // dropped connection left, fall back to a typical interval
+                    // so the filter neither stalls nor leaps.
+                    double dt = delta * 16e-6;
+                    if (dt <= 0.0 || dt > 0.05) dt = 0.004;
+                    // SC → DS4 axis remapping: SC Y↔Z swapped, Y negated.
+                    const int16_t gyroIn[3] = { gyroX, gyroZ, NegI16(gyroY) };
+                    m_gyroFilter.Apply(gyroIn, m_gyroOut, profile.gyro, dt);
                 }
 
-                // SC → DS4 axis remapping: SC Y↔Z swapped, Y negated.
-                r.wGyroX  = gyroX;
-                r.wGyroY  = gyroZ;
-                r.wGyroZ  = NegI16(gyroY);
-                r.wAccelX = accelX;
-                r.wAccelY = accelZ;
-                r.wAccelZ = NegI16(accelY);
+                r.wGyroX  = m_gyroOut[0];
+                r.wGyroY  = m_gyroOut[1];
+                r.wGyroZ  = m_gyroOut[2];
+                // Same remapping, and the controller's 16384 per g converted to
+                // the DualShock 4's 8192 — see kAccelDivisor.
+                r.wAccelX = static_cast<int16_t>(accelX / kAccelDivisor);
+                r.wAccelY = static_cast<int16_t>(accelZ / kAccelDivisor);
+                r.wAccelZ = static_cast<int16_t>(NegI16(accelY) / kAccelDivisor);
             } else {
                 ++m_ds4Timestamp;
             }

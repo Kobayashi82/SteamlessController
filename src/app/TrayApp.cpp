@@ -2039,6 +2039,8 @@ void TrayApp::LoadSettings() {
         // Default, the 8% circle.
         profile.leftStick  = ReadStickSettings(L"LeftStick",  readTriggerDw);
         profile.rightStick = ReadStickSettings(L"RightStick", readTriggerDw);
+        // And the gyro: an install that predates it reads back as untouched.
+        profile.gyro = ReadGyroSettings(readTriggerDw);
     }
 
     m_defaultProfile = profile;
@@ -2130,6 +2132,7 @@ void TrayApp::SaveSettings() {
     writeDw(L"Rumble", profile.rumble);
     WriteStickSettings(L"LeftStick",  profile.leftStick,  writeDw);
     WriteStickSettings(L"RightStick", profile.rightStick, writeDw);
+    WriteGyroSettings(profile.gyro, writeDw);
     // Written last and unconditionally: its presence is what tells the next
     // launch the per-pad values above are authoritative.
     writeDw(L"PadsMigrated", 1);

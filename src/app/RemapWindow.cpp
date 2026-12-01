@@ -311,6 +311,7 @@ R"HTML(
     <button class="rail-item" id="rail-triggers" data-pane="triggers"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M5 17V8a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v9l-2 2H7z"/></svg><span class="ri-text"><span class="ri-title">Triggers</span><span class="ri-sub" id="rs-triggers"></span></span><span class="ri-dot" id="rd-triggers"></span></button>
     <button class="rail-item" id="rail-buttons" data-pane="buttons"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 9l3-4h8l3 4v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8 13h6"/></svg><span class="ri-text"><span class="ri-title">Buttons</span><span class="ri-sub" id="rs-buttons"></span></span><span class="ri-dot" id="rd-buttons"></span></button>
     <button class="rail-item" id="rail-sticks" data-pane="sticks"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM11 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span class="ri-text"><span class="ri-title">Sticks</span><span class="ri-sub" id="rs-sticks"></span></span><span class="ri-dot" id="rd-sticks"></span></button>
+    <button class="rail-item" id="rail-motion" data-pane="motion"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M17 7a7 7 0 1 0 1 6M17 3v4h-4M11 8v3l2 2"/></svg><span class="ri-text"><span class="ri-title">Motion</span><span class="ri-sub" id="rs-motion"></span></span><span class="ri-dot" id="rd-motion"></span></button>
   </nav>
 
   <div id="main">
@@ -604,6 +605,45 @@ R"HTML(
         <button class="btn-row-reset" id="sreset-RS">Reset</button>
       </div>
     </div>
+  </div>
+    </section>
+)HTML"
+R"HTML(
+    <section class="pane" id="pane-motion">
+      <div class="pane-head"><h2>Motion</h2><p>How the gyroscope reaches your games. Only the PlayStation platform carries motion; with Xbox these settings do nothing.</p></div>
+  <div class="group solo">
+    <div class="group-label">GYROSCOPE</div>
+    <div class="row mode-row" id="gyro-sens-row">
+      <div class="row-top">
+        <span class="pos-label">Sensitivity</span>
+        <div class="connector"></div>
+        <div class="speed-wrap">
+          <input type="range" id="gyro-sens" class="speed-slider" aria-label="Gyroscope sensitivity">
+          <span class="speed-val" id="gyro-sens-val">100%</span>
+        </div>
+      </div>
+    </div>
+    <div class="row mode-row" id="gyro-dz-row">
+      <div class="row-top">
+        <span class="pos-label">Deadzone</span>
+        <div class="connector"></div>
+        <div class="speed-wrap">
+          <input type="range" id="gyro-dz" class="speed-slider" aria-label="Gyroscope deadzone">
+          <span class="speed-val" id="gyro-dz-val">Off</span>
+        </div>
+      </div>
+    </div>
+    <div class="row mode-row" id="gyro-smooth-row">
+      <div class="row-top">
+        <span class="pos-label">Smoothing</span>
+        <div class="connector"></div>
+        <div class="speed-wrap">
+          <input type="range" id="gyro-smooth" class="speed-slider" aria-label="Gyroscope smoothing">
+          <span class="speed-val" id="gyro-smooth-val">Off</span>
+        </div>
+      </div>
+    </div>
+    <div class="inherit-note">Rumble shakes the controller, and the gyroscope reads that as turning. Smoothing filters the buzz out; the deadzone drops rotation slower than it, in degrees per second. Raise them until the camera stays still while the controller vibrates.</div>
   </div>
     </section>
   </div>
@@ -1073,6 +1113,7 @@ function resetDefaults(){
   triggerReset();
   rumbleReset();
   stickReset();
+  gyroReset();
   flash=null;
   clearTimeout(flashTimer);
   renderModeSelects();
@@ -1099,6 +1140,7 @@ function currentProfile(){
   triggerToProfile(p);
   rumbleToProfile(p);
   stickToProfile(p);
+  gyroToProfile(p);
   return p;
 }
 // Inverse of currentProfile: adopt a stored profile as the live state, filling
@@ -1131,6 +1173,7 @@ function loadProfileInto(p){
   triggerFromProfile(p);
   rumbleFromProfile(p);
   stickFromProfile(p);
+  gyroFromProfile(p);
   savedProfile=currentProfile();
 }
 // Commit the current state to the selected profile. Split out from the
@@ -1464,6 +1507,7 @@ function renderModeSelects(){
   renderTriggerSelects();
   renderRumble();
   renderStickSelects();
+  renderGyro();
 }
 // Show only the rows the current mode actually has settings for.
 function renderPadRows(){
@@ -2006,6 +2050,66 @@ function renderRumble(){
 })();
 renderRumble();
 )HTML"
+// Gyroscope (motion), in a literal of its own like the rumble above. Its hooks
+// — gyroReset, gyroToProfile, gyroFromProfile and renderGyro — are called from
+// the functions further up; declarations hoist, so the order is free.
+R"HTML(
+// ---- Gyroscope ----
+// Keep the defaults and limits in step with GyroConfig.h. Each slider travels
+// over stop indexes, like the speed and rumble sliders.
+var GYRO={
+  sens:  {key:'GYROsens',  def:100, stops:[10,20,30,40,50,60,70,80,90,100,125,150,175,200,250,300],
+          label:function(v){return v+'%';}},
+  dz:    {key:'GYROdz',    def:0,   stops:[0,1,2,3,4,5,6,8,10,12,15,20,25,30],
+          label:function(v){return v===0?'Off':v+'\u00b0/s';}},
+  smooth:{key:'GYROsmooth',def:0,   stops:[0,4,8,12,16,20,30,40,50],
+          label:function(v){return v===0?'Off':v+' ms';}}
+};
+var GYRO_IDS=['sens','dz','smooth'];
+var gyro={sens:100,dz:0,smooth:0};
+// Snaps to the nearest stop. Something unparseable, which is what a profile
+// saved before this existed reads as, is the default.
+function clampGyro(id,value){
+  var g=GYRO[id], v=parseInt(value,10);
+  if(isNaN(v)) return g.def;
+  var best=g.stops[0];
+  for(var i=0;i<g.stops.length;i++){
+    if(Math.abs(g.stops[i]-v)<Math.abs(best-v)) best=g.stops[i];
+  }
+  return best;
+}
+function gyroReset(){ GYRO_IDS.forEach(function(id){ gyro[id]=GYRO[id].def; }); }
+function gyroToProfile(p){ GYRO_IDS.forEach(function(id){ p[GYRO[id].key]=String(gyro[id]); }); }
+function gyroFromProfile(p){ GYRO_IDS.forEach(function(id){ gyro[id]=clampGyro(id,p[GYRO[id].key]); }); }
+function gyroSummary(){
+  var parts=['Sensitivity '+GYRO.sens.label(gyro.sens)];
+  if(gyro.dz) parts.push('deadzone '+GYRO.dz.label(gyro.dz));
+  if(gyro.smooth) parts.push('smoothing '+GYRO.smooth.label(gyro.smooth));
+  return parts.join(' \u00b7 ');
+}
+function setGyro(id,value){
+  gyro[id]=clampGyro(id,value);
+  var out=document.getElementById('gyro-'+id+'-val');
+  if(out) out.textContent=GYRO[id].label(gyro[id]);
+}
+function renderGyro(){
+  GYRO_IDS.forEach(function(id){
+    var sel=document.getElementById('gyro-'+id);
+    if(sel){
+      sel.min=0; sel.max=GYRO[id].stops.length-1; sel.step=1;
+      sel.value=GYRO[id].stops.indexOf(clampGyro(id,gyro[id]));
+    }
+    setGyro(id,gyro[id]);
+  });
+}
+GYRO_IDS.forEach(function(id){
+  var sel=document.getElementById('gyro-'+id);
+  if(sel) sel.addEventListener('input',function(e){
+    setGyro(id,GYRO[id].stops[parseInt(e.target.value,10)]);
+  });
+});
+renderGyro();
+)HTML"
 // Stick deadzones (#131), in a literal of their own for the same reason as the
 // triggers above. The hooks that bring it into the profile cycle — stickReset,
 // stickToProfile, stickFromProfile and renderStickSelects — are called from the
@@ -2228,7 +2332,7 @@ R"HTML(
 // The page is split into sections, one on screen at a time; the rail on the left
 // switches between them and says, in a line each, what is currently set. Nothing
 // here owns any state of the profile — it only reads what the code above holds.
-var SECTION_IDS=['general','lpad','rpad','triggers','buttons','sticks'];
+var SECTION_IDS=['general','lpad','rpad','triggers','buttons','sticks','motion'];
 var section='general';
 function showSection(id){
   if(SECTION_IDS.indexOf(id)<0) return;
@@ -2274,7 +2378,8 @@ function railSummaries(){
     triggers:dual.length===2?'Dual Stage on both':dual.length===1?'Dual Stage on '+(dual[0]==='LT'?'L2':'R2'):'Analog',
     buttons:bound+' of 5 bound',
     sticks:ls===rs?STICK_MODE_SHORT[ls]+' deadzones'
-                   :'Left '+STICK_MODE_SHORT[ls].toLowerCase()+' \u00b7 right '+STICK_MODE_SHORT[rs].toLowerCase()
+                   :'Left '+STICK_MODE_SHORT[ls].toLowerCase()+' \u00b7 right '+STICK_MODE_SHORT[rs].toLowerCase(),
+    motion:gyroSummary()
   };
 }
 // Which section a stored profile key belongs to, so the rail can mark where the
@@ -2282,6 +2387,7 @@ function railSummaries(){
 // footer.
 function sectionOfKey(k){
   if(k==='platform'||k==='rumble') return 'general';
+  if(k.indexOf('GYRO')===0) return 'motion';
   if(k.indexOf('LPAD')===0) return 'lpad';
   if(k.indexOf('RPAD')===0) return 'rpad';
   if(/^[LR]T/.test(k)) return 'triggers';
@@ -3235,6 +3341,20 @@ void RemapWindow::OnWebMessage(const std::wstring& raw) {
         readStick("LS", cfg.leftStick);
         readStick("RS", cfg.rightStick);
 
+        // The gyro, under "GYRO". A value the page did not send is the default
+        // rather than zero, for the same reason as the sticks.
+        {
+            auto num = [&](const std::string& key, uint32_t def) {
+                const std::string v = JsonStr(msg, key);
+                return v.empty() ? def
+                                 : static_cast<uint32_t>(std::strtoul(v.c_str(), nullptr, 10));
+            };
+            cfg.gyro.sensitivity = num("GYROsens",   kGyroSensitivityDefault);
+            cfg.gyro.deadzone    = num("GYROdz",     kGyroDeadzoneDefault);
+            cfg.gyro.smoothing   = num("GYROsmooth", kGyroSmoothingDefault);
+            ClampGyro(cfg.gyro);
+        }
+
         const std::string token = JsonStr(msg, "game");
         if (PickerEntry* entry = EntryForToken(token)) {
             const std::wstring gameId = entry->game.id;
@@ -3376,7 +3496,10 @@ std::wstring RemapWindow::ProfileJson(const ControllerProfile& p) {
              + trigger(L"RT", p.rightTrigger) + L","
                L"\"rumble\":\"" + std::to_wstring(p.rumble) + L"\","
              + stick(L"LS", p.leftStick) + L","
-             + stick(L"RS", p.rightStick) + L"}";
+             + stick(L"RS", p.rightStick) + L","
+               L"\"GYROsens\":\"" + std::to_wstring(p.gyro.sensitivity) + L"\","
+               L"\"GYROdz\":\"" + std::to_wstring(p.gyro.deadzone) + L"\","
+               L"\"GYROsmooth\":\"" + std::to_wstring(p.gyro.smoothing) + L"\"}";
 }
 
 void RemapWindow::SendInitState() {

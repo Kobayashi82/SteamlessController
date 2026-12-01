@@ -138,6 +138,9 @@ std::map<std::wstring, ControllerProfile> Load() {
             // Default: the 8% circle those profiles always had.
             p.leftStick  = ReadStickSettings(L"LeftStick",  readDw);
             p.rightStick = ReadStickSettings(L"RightStick", readDw);
+            // Absent before the gyro was settable, which reads back as the
+            // untouched passthrough those profiles always had.
+            p.gyro = ReadGyroSettings(readDw);
             profiles[id] = p;
         }
         RegCloseKey(child);
@@ -181,6 +184,7 @@ void Save(const std::map<std::wstring, ControllerProfile>& profiles) {
             WriteDw(child, L"Rumble", p.rumble);
             WriteStickSettings(L"LeftStick",  p.leftStick,  writeDw);
             WriteStickSettings(L"RightStick", p.rightStick, writeDw);
+            WriteGyroSettings(p.gyro, writeDw);
             RegCloseKey(child);
         }
         ++i;

@@ -80,6 +80,15 @@ struct ControllerManager::Slot {
     std::chrono::steady_clock::time_point powerOffAt{};
     bool                               powerChordDown = false;
 
+    // In game mode but gone quiet: the read loop has had no report for the
+    // stall threshold. On a receiver the slot's interface outlives the
+    // controller in it, so the slot — and its virtual pad — stay up after the
+    // controller sleeps or drops. When that controller comes back on a
+    // different slot, this is what lets the old pad be retired instead of a
+    // second one appearing beside it. Atomic: set by the read thread, read by
+    // the UI thread when another slot is enabled.
+    std::atomic<bool>                  stalled{false};
+
     // When this slot was last found silent. Probing for a state report costs
     // the full timeout on an empty puck slot, and the acquire path retries in
     // a rapid burst — without this, three empty slots would block the UI
@@ -1198,6 +1207,18 @@ ControllerManager::EnableGameModeSlot(Slot& slot, bool& padUnavailableOut, bool 
         return GameModeOutcome::Blocked;
     }
 
+    // A controller that slept or dropped and came back on a different receiver
+    // slot left its old slot in game mode, silent but still holding a virtual
+    // pad. Creating another here gave games two pads, the first of them dead.
+    // Retire the silent ones first, so what comes back replaces what was lost.
+    for (auto& other : m_slots) {
+        if (other.get() == &slot || !other->gameModeActive || !other->stalled.load()) continue;
+        EventLog::Write("GAMEMODE: retiring the silent slot's virtual pad — its controller "
+                        "is back on %ls (old %ls)",
+                        slot.path.c_str(), other->path.c_str());
+        DisableGameModeSlot(*other);
+    }
+
     slot.vc = std::make_unique<VirtualController>(
         m_profile.platform,
         [this, sc = slot.sc.get()](uint8_t largeMotor, uint8_t smallMotor) {
@@ -1284,6 +1305,7 @@ void ControllerManager::DisableGameModeSlot(Slot& slot) {
     slot.sc->ReleaseToShared();
     slot.gameModeActive = false;
     slot.sharedHandle   = false;
+    slot.stalled        = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -1465,6 +1487,7 @@ void ControllerManager::ReadLoop(Slot* slot) {
             if (!stalled
                     && std::chrono::steady_clock::now() - lastReport > kStallThreshold) {
                 stalled = true;
+                slot->stalled = true;
                 EventLog::Write("STALL: no reports for 4s (lastBattery=%d%%, last state report "
                                 "%.1fs ago, read error %lu) %ls",
                                 slot->lastBatteryPercent.load(),
@@ -1499,6 +1522,7 @@ void ControllerManager::ReadLoop(Slot* slot) {
         }
         if (stalled) {
             stalled = false;
+            slot->stalled = false;
             EventLog::Write("STALL: reports resumed");
         }
 
