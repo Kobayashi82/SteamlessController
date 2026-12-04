@@ -21,7 +21,7 @@ Everything is on the `movimiento` branch; `main` follows the original project.
 
 ## Install
 
-Download `SteamlessController-Setup-<version>.exe` from the [latest release](https://gitea.kobayashi82.net/Kobayashi82/SteamlessController/releases/latest) and run it. It also installs the ViGEmBus driver if you don't have it.
+Download `SteamlessController-Setup.exe` from the [latest release](https://gitea.kobayashi82.net/Kobayashi82/SteamlessController/releases/latest) and run it. It also installs the ViGEmBus driver if you don't have it.
 
 This fork's installer **isn't signed** (the original is signed by SignPath with its certificate), so Windows SmartScreen may warn the first time: **More info → Run anyway**. The *Code signing policy* below applies to the original project's releases, not to these.
 

@@ -27,7 +27,7 @@ Todo está en la rama `movimiento`; `main` sigue al proyecto original.
 
 ## Instalar
 
-Descarga `SteamlessController-Setup-<versión>.exe` de la [última versión](https://gitea.kobayashi82.net/Kobayashi82/SteamlessController/releases/latest) y ábrelo. Instala también el controlador ViGEmBus si no lo tienes.
+Descarga `SteamlessController-Setup.exe` de la [última versión](https://gitea.kobayashi82.net/Kobayashi82/SteamlessController/releases/latest) y ábrelo. Instala también el controlador ViGEmBus si no lo tienes.
 
 El instalador de este fork **no está firmado** (el original lo firma SignPath con su certificado), así que Windows SmartScreen puede avisar la primera vez: **Más información → Ejecutar de todas formas**.
 
